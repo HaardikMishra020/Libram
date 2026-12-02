@@ -1,0 +1,23 @@
+{
+  "name": "libram",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "library": "node dist/src/cli.js",
+    "test": "npm run build && node --test dist/tests"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "decimal.js": "^10.6.0"
+  }
+}
