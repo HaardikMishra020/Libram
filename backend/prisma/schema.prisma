@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum CopyStatus {
+  AVAILABLE
+  BORROWED
+  LOST
+}
+
+enum LoanStatus {
+  BORROWED
+  RETURNED
+  LOST
+}
+
+enum PermissionScope {
+  ALL
+  OWN
+}
+
+model Book {
+  id            String     @id @default(uuid()) @db.Uuid
+  isbn          String?    @unique
+  title         String
+  authors       String[]
+  category      String
+  coverKey      String?    @map("cover_key")
+  coverMimeType String?    @map("cover_mime_type")
+  coverSize     Int?       @map("cover_size")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt     DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  copies        BookCopy[]
+
+  @@index([category, deletedAt])
+  @@index([createdAt])
+  @@map("books")
+}
+
+model BookCopy {
+  id        String     @id @default(uuid()) @db.Uuid
+  bookId    String     @map("book_id") @db.Uuid
+  barcode   String     @unique
+  status    CopyStatus @default(AVAILABLE)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime?  @map("deleted_at") @db.Timestamptz(3)
+  book      Book       @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  loans     Loan[]
+
+  @@index([bookId, status, deletedAt])
+  @@map("book_copies")
+}
+
+model Role {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @unique
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id    String           @id @default(uuid()) @db.Uuid
+  key   String           @unique
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String          @map("role_id") @db.Uuid
+  permissionId String          @map("permission_id") @db.Uuid
+  scope        PermissionScope
+  role         Role            @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission      @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id                  String      @id @default(uuid()) @db.Uuid
+  email               String      @unique
+  passwordHash        String      @map("password_hash")
+  roleId              String      @map("role_id") @db.Uuid
+  failedLoginAttempts Int         @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?   @map("locked_until") @db.Timestamptz(3)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  role                Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  member              Member?
+  loanEvents          LoanEvent[]
+  auditLogs           AuditLog[]
+
+  @@index([roleId, deletedAt])
+  @@map("users")
+}
+
+model Member {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @unique @map("user_id") @db.Uuid
+  fullName  String    @map("full_name")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  loans     Loan[]
+
+  @@index([deletedAt])
+  @@map("members")
+}
+
+model Loan {
+  id           String      @id @default(uuid()) @db.Uuid
+  memberId     String      @map("member_id") @db.Uuid
+  copyId       String      @map("copy_id") @db.Uuid
+  status       LoanStatus  @default(BORROWED)
+  borrowedAt   DateTime    @default(now()) @map("borrowed_at") @db.Timestamptz(3)
+  dueAt        DateTime    @map("due_at") @db.Timestamptz(3)
+  returnedAt   DateTime?   @map("returned_at") @db.Timestamptz(3)
+  finePerDay   Decimal     @map("fine_per_day") @db.Decimal(12, 2)
+  fineCurrency String      @map("fine_currency") @db.VarChar(3)
+  fineAmount   Decimal     @default(0) @map("fine_amount") @db.Decimal(12, 2)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime?   @map("deleted_at") @db.Timestamptz(3)
+  member       Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  copy         BookCopy    @relation(fields: [copyId], references: [id], onDelete: Restrict)
+  events       LoanEvent[]
+
+  @@index([memberId, status, deletedAt])
+  @@index([copyId, status])
+  @@index([borrowedAt])
+  @@map("loans")
+}
+
+model LoanEvent {
+  id             String      @id @default(uuid()) @db.Uuid
+  loanId         String      @map("loan_id") @db.Uuid
+  previousStatus LoanStatus? @map("previous_status")
+  newStatus      LoanStatus  @map("new_status")
+  actorId        String      @map("actor_id") @db.Uuid
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  loan           Loan        @relation(fields: [loanId], references: [id], onDelete: Restrict)
+  actor          User        @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([loanId, createdAt])
+  @@map("loan_events")
+}
+
+model SettingVersion {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String
+  version     Int
+  value       String
+  effectiveAt DateTime @map("effective_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([key, version])
+  @@unique([key, effectiveAt])
+  @@index([key, effectiveAt])
+  @@map("setting_versions")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorId      String?  @map("actor_id") @db.Uuid
+  action       String
+  resourceType String   @map("resource_type")
+  resourceId   String?  @map("resource_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  actor        User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
+}

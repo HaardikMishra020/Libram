@@ -8,3 +8,14 @@ backups/
 !.env.example
 coverage/
 *.log
+
+# Backend
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/uploads/
+
+# Environment files
+.env
+.env.*
+!.env.example
