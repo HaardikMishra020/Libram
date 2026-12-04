@@ -16,6 +16,7 @@ async function bootstrap() {
   });
   await redis.connect();
   const app = await NestFactory.create(AppModule);
+  app.getHttpAdapter().getInstance().set('trust proxy', 'loopback');
   app.use(helmet());
   app.use(
     session({

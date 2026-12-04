@@ -11,6 +11,8 @@ async function forward(
       method: request.method,
       headers: {
         Cookie: request.headers.get("cookie") ?? "",
+        "X-Forwarded-Proto":
+          request.headers.get("x-forwarded-proto") === "https" ? "https" : "http",
         ...(request.headers.get("content-type")
           ? { "Content-Type": request.headers.get("content-type")! }
           : {}),
