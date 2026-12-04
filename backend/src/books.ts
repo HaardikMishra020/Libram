@@ -163,7 +163,12 @@ export class BooksController {
       select: { id: true, title: true, authors: true },
     });
     if (existing)
-      return { isbn, title: existing.title, authors: existing.authors, existingBookId: existing.id };
+      return {
+        isbn,
+        title: existing.title,
+        authors: existing.authors,
+        existingBookId: existing.id,
+      };
     return lookup(isbn);
   }
 
@@ -188,8 +193,15 @@ export class BooksController {
   async create(@Body() body: CreateBookDto, @Req() req: ApiRequest) {
     if (body.total_copies > 100)
       throw new ApiError('INVALID_COPIES', 'Maximum 100 initial copies');
-    if (body.isbn && await this.db.book.findUnique({ where: { isbn: body.isbn } }))
-      throw new ApiError('BOOK_EXISTS', 'A book with this ISBN already exists. Add copies to that book.', 409);
+    if (
+      body.isbn &&
+      (await this.db.book.findUnique({ where: { isbn: body.isbn } }))
+    )
+      throw new ApiError(
+        'BOOK_EXISTS',
+        'A book with this ISBN already exists. Add copies to that book.',
+        409,
+      );
     const info = body.isbn ? await lookup(body.isbn) : null;
     const title = body.title ?? info?.title;
     const authors = body.authors ?? info?.authors;
