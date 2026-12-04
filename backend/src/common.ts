@@ -37,12 +37,10 @@ export class ApiFilter implements ExceptionFilter {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      response
-        .status(409)
-        .json({
-          success: false,
-          error: { code: 'DUPLICATE', message: 'Record already exists' },
-        });
+      response.status(409).json({
+        success: false,
+        error: { code: 'DUPLICATE', message: 'Record already exists' },
+      });
       return;
     }
     const status = error instanceof HttpException ? error.getStatus() : 500;
@@ -61,20 +59,18 @@ export class ApiFilter implements ExceptionFilter {
             : String(detail ?? (error as HttpException).message);
     if (status === 500)
       this.logger.error(error instanceof Error ? error.stack : String(error));
-    response
-      .status(status)
-      .json({
-        success: false,
-        error: {
-          code:
-            error instanceof ApiError
-              ? error.code
-              : status === 400
-                ? 'VALIDATION_ERROR'
-                : `HTTP_${status}`,
-          message,
-        },
-      });
+    response.status(status).json({
+      success: false,
+      error: {
+        code:
+          error instanceof ApiError
+            ? error.code
+            : status === 400
+              ? 'VALIDATION_ERROR'
+              : `HTTP_${status}`,
+        message,
+      },
+    });
   }
 }
 
@@ -95,6 +91,8 @@ export type CurrentUser = {
   role: string;
   memberId: string | null;
   scope: 'ALL' | 'OWN';
+  landingScreen: string;
+  permissions: { key: string; scope: 'ALL' | 'OWN' }[];
 };
 export type ApiRequest = Request & { currentUser: CurrentUser };
 
@@ -142,6 +140,11 @@ export class AccessGuard implements CanActivate {
       role: user.role.name,
       memberId: user.member?.id ?? null,
       scope: grant.scope,
+      landingScreen: user.role.landingScreen,
+      permissions: user.role.permissions.map((p) => ({
+        key: p.permission.key,
+        scope: p.scope,
+      })),
     };
     return true;
   }

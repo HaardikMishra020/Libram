@@ -13,6 +13,7 @@ export class AuditController {
       skip: pg.skip,
       take: pg.take,
       orderBy: { createdAt: 'desc' },
+      include: { actor: { select: { email: true } } },
     });
   }
 }

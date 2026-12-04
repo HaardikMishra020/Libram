@@ -1,0 +1,11 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+::selection { background: #bce9e4; color: #17212b; }
+:focus-visible { outline: 3px solid #006b66; outline-offset: 3px; }
+input, select, textarea { accent-color: #006b66; }
+table { font-variant-numeric: tabular-nums; }

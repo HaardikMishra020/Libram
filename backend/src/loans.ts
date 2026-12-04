@@ -149,6 +149,7 @@ export class LoansController {
         take: pg.take,
         orderBy: { borrowedAt: 'desc' },
         include: {
+          member: { select: { id: true, fullName: true } },
           copy: {
             select: {
               barcode: true,

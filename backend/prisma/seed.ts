@@ -62,10 +62,11 @@ async function main(): Promise<void> {
     const roles = Object.fromEntries(
       await Promise.all(
         ['ADMIN', 'LIBRARIAN', 'MEMBER'].map(async (name) => {
+          const landingScreen = name === 'LIBRARIAN' ? 'loans' : 'books';
           const role = await tx.role.upsert({
             where: { name },
-            update: {},
-            create: { name },
+            update: { landingScreen },
+            create: { name, landingScreen },
           });
           return [name, role.id] as const;
         }),

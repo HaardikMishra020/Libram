@@ -20,7 +20,7 @@ The API starts at `http://localhost:3000/api/v1`. The seed adds 200 sample books
 | Resource | Routes |
 | --- | --- |
 | Auth | `POST /auth/sign-in`, `GET /auth/me`, `POST /auth/logout` |
-| Books | `GET /books`, `GET /books/:id`, `POST /books`, `PATCH /books/:id`, `DELETE /books/:id`, `GET /books/lookup/:isbn` |
+| Books | `GET /books`, `GET /books/:id`, `POST /books`, `PATCH /books/:id`, `POST /books/:id/copies`, `DELETE /books/:id`, `GET /books/lookup/:isbn` |
 | Covers | `POST /books/:id/cover` (multipart field `file`), `GET /books/:id/cover` |
 | Members | `GET /members`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `DELETE /members/:id` |
 | Loans | `GET /loans`, `GET /loans/:id`, `POST /loans`, `PATCH /loans/:id/status`, `GET /loans/export` |
@@ -30,6 +30,8 @@ The API starts at `http://localhost:3000/api/v1`. The seed adds 200 sample books
 All routes except `GET /health` and sign-in require a session. Admin and librarian manage books, members, and loans. Members can read the catalogue and their own member and loan records. List routes accept `page` and `limit`; the default limit is 20 and the maximum is 100. Loan status can change only from `BORROWED` to `RETURNED` or `LOST`.
 
 Example book body: `{"title":"Example","authors":["Author"],"category":"Fiction","total_copies":2}`. To use ISBN metadata, send `isbn` instead of title and authors. Example loan body: `{"member_id":"<uuid>","book_id":"<uuid>"}`. Close with `{"status":"RETURNED"}` or `{"status":"LOST"}`.
+
+To buy more copies of an existing book, send `{"count":3}` to `POST /books/:id/copies`. New copies are available immediately; borrowed and lost copies keep their status and history. Duplicate ISBN creation returns `BOOK_EXISTS`.
 
 JSON responses use `{ "success": true, "data": ... }` or `{ "success": false, "error": { "code": "...", "message": "..." } }`. Cover retrieval and Excel export return files. Deletes mark books and members as deleted; active loans block those deletes. Loan creation, status changes, events, and audit entries use database transactions.
 

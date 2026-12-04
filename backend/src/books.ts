@@ -48,6 +48,9 @@ class UpdateBookDto {
   @IsOptional() @IsArray() @IsString({ each: true }) authors?: string[];
   @IsOptional() @IsString() category?: string;
 }
+class AddCopiesDto {
+  @Type(() => Number) @IsInt() @Min(1) count!: number;
+}
 class ListBooksDto {
   @IsOptional() @Matches(/^\d+$/) page?: string;
   @IsOptional() @Matches(/^\d+$/) limit?: string;
@@ -130,10 +133,13 @@ export class BooksController {
         where,
         skip: pg.skip,
         take: pg.take,
-        orderBy: {
-          [query.sort_by === 'title' ? 'title' : 'createdAt']:
-            query.order ?? 'desc',
-        },
+        orderBy: [
+          {
+            [query.sort_by === 'title' ? 'title' : 'createdAt']:
+              query.order ?? 'desc',
+          },
+          { id: 'asc' },
+        ],
         include: { _count: { select: { copies: true } } },
       }),
       this.db.book.count({ where }),
@@ -151,7 +157,13 @@ export class BooksController {
 
   @Permit('books.read')
   @Get('lookup/:isbn')
-  isbn(@Param('isbn') isbn: string) {
+  async isbn(@Param('isbn') isbn: string) {
+    const existing = await this.db.book.findFirst({
+      where: { isbn, deletedAt: null },
+      select: { id: true, title: true, authors: true },
+    });
+    if (existing)
+      return { isbn, title: existing.title, authors: existing.authors, existingBookId: existing.id };
     return lookup(isbn);
   }
 
@@ -176,6 +188,8 @@ export class BooksController {
   async create(@Body() body: CreateBookDto, @Req() req: ApiRequest) {
     if (body.total_copies > 100)
       throw new ApiError('INVALID_COPIES', 'Maximum 100 initial copies');
+    if (body.isbn && await this.db.book.findUnique({ where: { isbn: body.isbn } }))
+      throw new ApiError('BOOK_EXISTS', 'A book with this ISBN already exists. Add copies to that book.', 409);
     const info = body.isbn ? await lookup(body.isbn) : null;
     const title = body.title ?? info?.title;
     const authors = body.authors ?? info?.authors;
@@ -205,6 +219,37 @@ export class BooksController {
       });
       return book;
     });
+  }
+
+  @Permit('books.edit')
+  @Post(':id/copies')
+  async addCopies(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: AddCopiesDto,
+    @Req() req: ApiRequest,
+  ) {
+    if (body.count > 100)
+      throw new ApiError('INVALID_COPIES', 'Maximum 100 copies at a time');
+    await this.db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`book:${id}`}))::text`;
+      const book = await tx.book.findFirst({ where: { id, deletedAt: null } });
+      if (!book) throw new ApiError('BOOK_NOT_FOUND', 'Book not found', 404);
+      await tx.bookCopy.createMany({
+        data: Array.from({ length: body.count }, () => ({
+          bookId: id,
+          barcode: `LIB-${randomUUID()}`,
+        })),
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: req.currentUser.id,
+          action: 'books.add_copies',
+          resourceType: 'book',
+          resourceId: id,
+        },
+      });
+    });
+    return { added: body.count };
   }
 
   @Permit('books.edit')
