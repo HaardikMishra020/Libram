@@ -42,7 +42,11 @@ export class SettingsController {
       orderBy: [{ key: 'asc' }, { effectiveAt: 'desc' }],
       take: 100,
     });
-    return [...new Map(rows.map((row) => [row.key, row])).values()];
+    const current = new Map<string, (typeof rows)[number]>();
+    for (const row of rows) {
+      if (!current.has(row.key)) current.set(row.key, row);
+    }
+    return [...current.values()];
   }
   @Permit('settings.read')
   @Get(':key')

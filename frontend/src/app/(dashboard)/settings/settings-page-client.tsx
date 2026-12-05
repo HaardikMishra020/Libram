@@ -6,7 +6,7 @@ import { z } from "zod";
 import type { Setting } from "@/lib/types";
 import { settingsApi } from "@/lib/api";
 import { useSettings } from "@/lib/hooks";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import { PermissionGate } from "@/components/session";
 import { Button, EmptyState, Field, inputClass, Notice } from "@/components/ui";
 
@@ -67,7 +67,7 @@ export function SettingsPageClient({ initial }: { initial: Setting[] }) {
                 {row.key === "fine_per_day"
                   ? formatMoney(row.value)
                   : row.value}{" "}
-                · {formatDate(row.effectiveAt)}
+                · {formatDateTime(row.effectiveAt)}
               </span>
             </li>
           ))}
